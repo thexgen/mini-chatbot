@@ -2,15 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import {
+  prependUniqueDocument,
+  replaceDocumentById,
+} from "./documentList";
+import type { DocumentItem } from "./documentList";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-type DocumentItem = {
-  id: string;
-  name: string;
-  status: string;
-  uploaded_at: string;
-};
 
 type Message = {
   role: "assistant" | "user";
@@ -38,8 +36,13 @@ function App() {
   const [loadingDocuments, setLoadingDocuments] = useState(true);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [replacingId, setReplacingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const replacementInput = useRef<HTMLInputElement>(null);
+  const replacementTarget = useRef<string | null>(null);
+  const replacingRef = useRef<string | null>(null);
 
   async function loadDocuments() {
     setLoadingDocuments(true);
@@ -62,6 +65,7 @@ function App() {
   async function uploadDocument(file: File) {
     setUploading(true);
     setError("");
+    setNotice("");
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -71,7 +75,8 @@ function App() {
       });
       if (!response.ok) throw new Error(await readError(response));
       const document = (await response.json()) as DocumentItem;
-      setDocuments((current) => [document, ...current]);
+      setDocuments((current) => prependUniqueDocument(current, document));
+      setNotice("PDF uploaded successfully.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not upload the PDF.");
     } finally {
@@ -80,8 +85,47 @@ function App() {
     }
   }
 
+  function chooseReplacement(documentId: string) {
+    if (replacingRef.current !== null) return;
+    replacementTarget.current = documentId;
+    replacementInput.current?.click();
+  }
+
+  async function replaceDocumentFile(file: File) {
+    const documentId = replacementTarget.current;
+    replacementTarget.current = null;
+    if (!documentId || replacingRef.current !== null) {
+      if (replacementInput.current) replacementInput.current.value = "";
+      return;
+    }
+
+    replacingRef.current = documentId;
+    setReplacingId(documentId);
+    setError("");
+    setNotice("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`${API_URL}/api/documents/${documentId}`, {
+        method: "PUT",
+        body: formData,
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const document = (await response.json()) as DocumentItem;
+      setDocuments((current) => replaceDocumentById(current, document));
+      setNotice(`${document.name} replaced successfully.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not replace the PDF.");
+    } finally {
+      replacingRef.current = null;
+      setReplacingId(null);
+      if (replacementInput.current) replacementInput.current.value = "";
+    }
+  }
+
   async function deleteDocument(document: DocumentItem) {
     setError("");
+    setNotice("");
     try {
       const response = await fetch(`${API_URL}/api/documents/${document.id}`, {
         method: "DELETE",
@@ -199,6 +243,20 @@ function App() {
             <span className="upload-help">Choose a PDF from your device</span>
             <span className="file-limit">PDF files only</span>
           </label>
+          <input
+            ref={replacementInput}
+            className="sr-only"
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void replaceDocumentFile(file);
+              else {
+                replacementTarget.current = null;
+                event.target.value = "";
+              }
+            }}
+          />
 
           <div className="document-list-heading">
             <h3>Uploaded files</h3>
@@ -224,7 +282,15 @@ function App() {
                     <span className="document-name" title={document.name}>{document.name}</span>
                     <span className="document-status"><i />{document.status}</span>
                   </span>
-                  <button className="delete-button" type="button" onClick={() => void deleteDocument(document)} aria-label={`Delete ${document.name}`} title="Delete document">
+                  <button
+                    className="replace-button"
+                    type="button"
+                    disabled={replacingId !== null}
+                    onClick={() => chooseReplacement(document.id)}
+                  >
+                    {replacingId === document.id ? "Replacing…" : "Replace"}
+                  </button>
+                  <button className="delete-button" type="button" disabled={replacingId === document.id} onClick={() => void deleteDocument(document)} aria-label={`Delete ${document.name}`} title="Delete document">
                     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 6h11m-9.5 0 .6 10h6.8l.6-10M8 6V4h4v2m-3 3v4m2-4v4" /></svg>
                   </button>
                 </li>
@@ -232,6 +298,7 @@ function App() {
             </ul>
           )}
           {error && <p className="error-message" role="alert">{error}</p>}
+          {notice && <p className="success-message" role="status">{notice}</p>}
 
           <div className="future-note">
             <span className="sparkle">✳</span>

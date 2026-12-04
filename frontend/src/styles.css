@@ -222,6 +222,10 @@ h2 { font-size: 20px; }
 .delete-button { width: 29px; height: 29px; flex: 0 0 29px; border-radius: 7px; background: transparent; color: #909b92; }
 .delete-button:hover { background: #382827; color: #e39b91; }
 .delete-button svg { width: 16px; height: 16px; }
+.replace-button { border: 0; border-radius: 6px; background: transparent; color: #8db9a0; font-size: 11px; cursor: pointer; }
+.replace-button:hover:not(:disabled) { background: #293a30; }
+.replace-button:disabled { cursor: wait; opacity: .6; }
+.success-message { margin: 12px 0 0; padding: 9px 10px; border: 1px solid #31533e; border-radius: 7px; background: #1d2d23; color: #a7d2b2; font-size: 11px; }
 .empty-state { padding: 18px 4px; color: #929d94; text-align: center; font-size: 11px; }
 .empty-state p { margin: 5px 0 3px; color: #c0cbc1; font-size: 12px; font-weight: 600; }
 .empty-file-icon { color: #8da18d; font-size: 22px; }

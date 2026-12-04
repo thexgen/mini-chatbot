@@ -6,11 +6,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import chat, documents
-from app.services.document_service import reindex_pending_documents
+from app.services.document_service import (
+    recover_pending_version_cleanup,
+    reindex_pending_documents,
+)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    await asyncio.to_thread(recover_pending_version_cleanup)
     await asyncio.to_thread(reindex_pending_documents)
     yield
 
